@@ -85,7 +85,7 @@ Options:
   -p, --playbook         Write timestamp-free TXT transcripts from subtitle files
   -s, --subtitle         Mux generated source subtitles into MP4 inputs
   -l, --language, --lang CODE
-                         Language code or prompt; default: $language
+                         Supported language code or auto; default: $language
   -h, --help             Show this help
   --                     Treat all following arguments as input file paths
 
@@ -375,6 +375,41 @@ fi
 if [[ ! -r "$nemo_helper" ]]; then
     printf 'Error: Python helper not found or unreadable: %s\n' "$nemo_helper" >&2
     exit 1
+fi
+
+# Check the selected model's language metadata before converting any input.
+# Parakeet TDT v3 does not expose its supported languages in model info.
+if ! language="$(python3 -c '
+import json, os, re, subprocess, sys
+binary, model, value = sys.argv[1:]
+value = value.strip()
+if value.lower() == "auto":
+    print("auto")
+    sys.exit(0)
+if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z]{2})?", value):
+    sys.exit("Error: invalid language code %r. Use a supported code such as en, ko, ja, or auto." % value)
+try:
+    result = subprocess.run([binary, "model", "info", model], capture_output=True, text=True, check=True)
+    info = json.loads(result.stdout)
+    languages = info.get("languages") or []
+except (OSError, subprocess.CalledProcessError, ValueError, AttributeError) as exc:
+    sys.exit("Error: cannot verify languages for ASR model %s: %s" % (model, exc))
+if not languages and "parakeet-tdt-0.6b-v3" in model.lower():
+    languages = "bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro sk sl es sv ru uk".split()
+if not languages:
+    sys.exit("Error: ASR model %s does not provide a supported language list; use -l auto." % model)
+exact = next((item for item in languages if isinstance(item, str) and item.lower() == value.lower()), None)
+if exact:
+    print(exact)
+    sys.exit(0)
+if "-" not in value:
+    match = next((item for item in languages if isinstance(item, str) and item.lower().startswith(value.lower() + "-")), None)
+    if match:
+        print(match)
+        sys.exit(0)
+sys.exit("Error: language %r is not supported by ASR model %s." % (value, model))
+' "$nemo_bin" "$asr_model" "$language")"; then
+    exit 2
 fi
 
 if (( vad_enabled )); then

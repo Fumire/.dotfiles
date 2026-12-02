@@ -89,7 +89,7 @@ VAD model selection:
     --vad-model-path /path/to/vad-model.bin
 
 Options:
-  -l, --lang CODE                      Spoken language; default: ko
+  -l, --lang CODE                      Whisper language code or auto; default: ko (Japanese: ja)
   -m, --model CHOICE                   large or turbo; default: turbo
   -t, --type FORMAT                    Subtitle format: srt or vtt; default: srt
   -f, --force                          Regenerate and replace an existing subtitle
@@ -292,6 +292,14 @@ parse_args() {
 }
 
 parse_args "$@"
+
+# Validate before resolving inputs or converting media.
+whisper_lang="$(printf '%s' "$whisper_lang" | tr '[:upper:]' '[:lower:]')"
+whisper_languages=' auto en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su yue '
+if [[ -z "$whisper_lang" || "$whisper_languages" != *" $whisper_lang "* ]]; then
+    printf 'Error: unsupported Whisper language: %s. Use a Whisper language code such as en, ko, ja, or auto.\n' "$whisper_lang" >&2
+    exit 2
+fi
 
 if ! [[ "$whisper_cue_chars" =~ ^[0-9]+$ ]] || (( whisper_cue_chars < 19 )); then
     echo "Invalid cue length: ${whisper_cue_chars}. Use an integer of at least 19." >&2
