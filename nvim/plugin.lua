@@ -96,6 +96,64 @@ return {
     -- disable trouble
     { "folke/trouble.nvim", enabled = false },
 
+    -- Show completion sources and hide token-like text candidates.
+    {
+        "saghen/blink.cmp",
+        opts = function(_, opts)
+            opts.completion = opts.completion or {}
+            opts.completion.menu = opts.completion.menu or {}
+            opts.completion.menu.draw = opts.completion.menu.draw or {}
+            opts.completion.menu.draw.columns = {
+                { "kind_icon" },
+                { "label", "label_description", gap = 1 },
+                { "source_name" },
+            }
+
+            opts.sources = opts.sources or {}
+            local previous_transform = opts.sources.transform_items
+            opts.sources.transform_items = function(ctx, items)
+                if previous_transform then
+                    items = previous_transform(ctx, items)
+                end
+                return vim.tbl_filter(function(item)
+                    if item.kind ~= vim.lsp.protocol.CompletionItemKind.Text then
+                        return true
+                    end
+                    local label = item.label or ""
+                    if not label:match("^[%w_+/=%-]+$") then
+                        return true
+                    end
+                    local length = #label
+                    if length >= 80 or (length >= 32 and label:match("^[%x]+$")) then
+                        return false
+                    end
+                    local lower, upper, digits, transitions = 0, 0, 0, 0
+                    local previous
+                    for char in label:gmatch(".") do
+                        local class = char:match("%l") and "lower"
+                            or char:match("%u") and "upper"
+                            or char:match("%d") and "digit"
+                            or nil
+                        if class == "lower" then
+                            lower = lower + 1
+                        elseif class == "upper" then
+                            upper = upper + 1
+                        elseif class == "digit" then
+                            digits = digits + 1
+                        end
+                        if class and previous and class ~= previous then
+                            transitions = transitions + 1
+                        end
+                        previous = class
+                    end
+                    local random_case = lower >= 4 and upper >= 4 and transitions >= 8
+                    local random_digits = lower + upper >= 4 and digits >= 4 and transitions >= 6
+                    return length < 24 or not (random_case or random_digits)
+                end, items)
+            end
+        end,
+    },
+
     -- override nvim-cmp and add cmp-emoji
     {
         "hrsh7th/nvim-cmp",
