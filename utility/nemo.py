@@ -1392,6 +1392,9 @@ def show_progress(args):
             "Python package tqdm is required. Install it with: python3 -m pip install tqdm"
         ) from exc
 
+    # Only this process renders progress. A thread lock avoids creating a
+    # multiprocessing semaphore that can be left registered on SIGTERM.
+    tqdm.set_lock(threading.RLock())
     files_bar = tqdm(
         total=args.total,
         desc="Files",

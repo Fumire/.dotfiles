@@ -72,15 +72,34 @@ normalize_language() {
     printf '%s' "$value"
 }
 
+mp4_language() {
+    # MP4 stores three-letter ISO 639 codes. Keep model and sidecar codes unchanged.
+    case "${1%%[-_]*}" in
+        en) printf eng ;; ko) printf kor ;; it) printf ita ;; ja) printf jpn ;;
+        ar) printf ara ;; bg) printf bul ;; cs|cze) printf ces ;; da) printf dan ;;
+        de|ger) printf deu ;; el|gre) printf ell ;; es) printf spa ;; et) printf est ;;
+        fi) printf fin ;; fr|fre) printf fra ;; hi) printf hin ;; hr) printf hrv ;;
+        hu) printf hun ;; id) printf ind ;; lt) printf lit ;; lv) printf lav ;;
+        nl|dut) printf nld ;; no) printf nor ;; pl) printf pol ;; pt) printf por ;;
+        ro|rum) printf ron ;; ru) printf rus ;; sk|slo) printf slk ;; sl) printf slv ;;
+        sv) printf swe ;; th) printf tha ;; tr) printf tur ;; uk) printf ukr ;;
+        vi) printf vie ;; zh|chi) printf zho ;;
+        [a-z][a-z][a-z]) printf '%s' "${1%%[-_]*}" ;;
+        *) printf und ;;
+    esac
+}
+
 report_status() {
     local message="$1"
     if (( progress_fd_open )); then
         local encoded
         encoded="$(printf '%s' "$message" | base64 | tr -d '\r\n')"
-        printf 'status-base64 %s\n' "$encoded" >&3 || true
-    else
-        printf '%s\n' "$message"
+        if printf 'status-base64 %s\n' "$encoded" 2>/dev/null >&3; then
+            return
+        fi
+        close_progress_input
     fi
+    printf '%s\n' "$message"
 }
 
 subtitle_tool() {
@@ -220,11 +239,21 @@ PY
 }
 
 translate_cues() {
+    local status=0
+    # Waiting on a tracked job lets Bash handle signals during translation.
     python3 "$nemo_helper" translate-progress \
         --nemo-bin "$nemo_bin" \
         --model "$nmt_model" \
         --from "$1" --to "$2" \
-        --input "$3" --output "$4"
+        --input "$3" --output "$4" &
+    translation_pid=$!
+    wait "$translation_pid" 2>/dev/null || status=$?
+    translation_pid=""
+    case "$status" in
+        130) interrupt_translation 130 INT ;;
+        143) interrupt_translation 143 TERM ;;
+    esac
+    return "$status"
 }
 
 ensure_english() {
@@ -321,11 +350,15 @@ subtitle_tmp_file=""
 progress_fifo=""
 progress_pid=""
 progress_fd_open=0
-stop_progress() {
+translation_pid=""
+close_progress_input() {
     if (( progress_fd_open )); then
         exec 3>&- || true
         progress_fd_open=0
     fi
+}
+stop_progress() {
+    close_progress_input
     if [[ -n "$progress_pid" ]]; then
         wait "$progress_pid" 2>/dev/null || true
         progress_pid=""
@@ -336,13 +369,25 @@ stop_progress() {
     fi
 }
 cleanup() {
+    if [[ -n "$translation_pid" ]]; then
+        kill -TERM "$translation_pid" 2>/dev/null || true
+        wait "$translation_pid" 2>/dev/null || true
+    fi
     stop_progress
     if [[ -n "$subtitle_tmp_file" ]]; then
         rm -f -- "$subtitle_tmp_file"
     fi
     rm -rf -- "$tmp_dir"
 }
+interrupt_translation() {
+    trap '' INT TERM
+    printf '\nInterrupted by SIG%s. Existing completed subtitle files were kept.\n' "$2" >&2
+    exit "$1"
+}
 trap cleanup EXIT
+trap 'interrupt_translation 130 INT' INT
+trap 'interrupt_translation 143 TERM' TERM
+trap '' PIPE
 start_progress() {
     local total="$1"
     progress_fifo="$tmp_dir/progress.fifo"
@@ -350,7 +395,11 @@ start_progress() {
         printf 'Error: could not create the progress pipe.\n' >&2
         return 1
     fi
-    python3 "$nemo_helper" progress --total "$total" <"$progress_fifo" &
+    (
+        # Let the parent close the FIFO so tqdm can finish and clear its bars.
+        trap '' INT TERM
+        exec python3 "$nemo_helper" progress --total "$total" <"$progress_fifo"
+    ) &
     progress_pid=$!
     exec 3>"$progress_fifo"
     progress_fd_open=1
@@ -359,7 +408,7 @@ start_progress() {
 }
 advance_progress() {
     if (( progress_fd_open )); then
-        printf '1\n' >&3 || true
+        printf '1\n' 2>/dev/null >&3 || close_progress_input
     fi
 }
 
@@ -378,7 +427,9 @@ mux_subtitles_into_mp4() {
     local existing_subtitle_count
     local current_language
     local candidate_language
+    local language_tag
     local language_found
+    local mux_log="$tmp_dir/ffmpeg-mux.log"
     local source_mode
     local input_name
     local input_dir
@@ -417,12 +468,11 @@ mux_subtitles_into_mp4() {
         language_found=0
         candidate_language="${candidate_languages[$i]%%[-_]*}"
         candidate_language="$(normalize_language "$candidate_language")"
-        if (( force_enabled == 0 )); then
+        language_tag="$(mp4_language "$candidate_language")"
+        if (( force_enabled == 0 )) && [[ "$language_tag" != und ]]; then
             while IFS= read -r current_language; do
                 [[ -n "$current_language" ]] || continue
-                current_language="${current_language%%[-_]*}"
-                current_language="$(normalize_language "$current_language")"
-                if [[ "$candidate_language" == "$current_language" ]]; then
+                if [[ "$language_tag" == "$(mp4_language "$current_language")" ]]; then
                     language_found=1
                     break
                 fi
@@ -432,7 +482,7 @@ mux_subtitles_into_mp4() {
             report_status "Keeping existing MP4 subtitle track for language $candidate_language: $source_file"
         else
             mux_files+=("${candidate_files[$i]}")
-            mux_languages+=("${candidate_languages[$i]}")
+            mux_languages+=("$language_tag")
         fi
     done
 
@@ -464,9 +514,11 @@ mux_subtitles_into_mp4() {
             *) printf 'Error: unsupported subtitle file for muxing: %s\n' "${mux_files[$i]}" >&2; return 1 ;;
         esac
         mux_input="$tmp_dir/mux-subtitle-${i}.${mux_suffix}"
-        python3 "$nemo_helper" prepare-mux-subtitle \
+        if ! python3 "$nemo_helper" prepare-mux-subtitle \
             --subtitle "${mux_files[$i]}" \
-            --output "$mux_input"
+            --output "$mux_input"; then
+            return 1
+        fi
         ffmpeg_args+=(-i "$mux_input")
     done
 
@@ -489,13 +541,21 @@ mux_subtitles_into_mp4() {
     for i in "${!mux_files[@]}"; do
         subtitle_index=$((existing_subtitle_count + i))
         ffmpeg_args+=("-c:s:${subtitle_index}" mov_text)
+        ffmpeg_args+=("-bsf:s:${subtitle_index}" "setts=time_base=1/1000:prescale=1")
         ffmpeg_args+=("-metadata:s:s:${subtitle_index}" "language=${mux_languages[$i]}")
     done
-    ffmpeg_args+=(-f mp4 "$subtitle_tmp_file")
+    # FFmpeg may derive a very fine movie time base from all streams. Bound
+    # the QuickTime chapter track's packet durations while preserving chapters.
+    ffmpeg_args+=(-movie_timescale 1000 -f mp4 "$subtitle_tmp_file")
 
-    if ! ffmpeg "${ffmpeg_args[@]}"; then
-        printf 'Error: failed to mux source and translated subtitles into: %s\n' "$source_file" >&2
+    if ! ffmpeg "${ffmpeg_args[@]}" 2>"$mux_log" ||
+        grep -Eq 'Application provided duration:.*is invalid|timestamp:.*out of range for mov/mp4' "$mux_log"; then
+        cat "$mux_log" >&2
+        printf 'Error: failed to mux source and translated subtitles; original MP4 kept: %s\n' "$source_file" >&2
         return 1
+    fi
+    if [[ -s "$mux_log" ]]; then
+        cat "$mux_log" >&2
     fi
     if ! chmod "$source_mode" "$subtitle_tmp_file"; then
         printf 'Error: could not preserve file permissions for: %s\n' "$source_file" >&2
@@ -654,7 +714,8 @@ for input_file in "${input_files[@]}"; do
     korean_subtitle="$tmp_dir/translated.ko.$subtitle_type"
     declare -a temporary_outputs=()
 
-    for target_language in "${target_languages_to_translate[@]}"; do
+    # Bash 3.2 treats direct expansion of an empty array as unbound with set -u.
+    for target_language in ${target_languages_to_translate[@]+"${target_languages_to_translate[@]}"}; do
         if [[ "$target_language" == "en" ]]; then
             ensure_english
             subtitle_tool build "$metadata_file" "$english_text" "$english_subtitle" "$max_cue_chars"
@@ -681,7 +742,7 @@ for input_file in "${input_files[@]}"; do
 
     if (( force_enabled == 0 )); then
         existing_output=""
-        for target_output in "${translation_target_outputs[@]}"; do
+        for target_output in ${translation_target_outputs[@]+"${translation_target_outputs[@]}"}; do
             if [[ -e "$target_output" || -L "$target_output" ]]; then
                 existing_output="$target_output"
                 break
@@ -694,7 +755,7 @@ for input_file in "${input_files[@]}"; do
         fi
     fi
 
-    for index in "${!target_languages_to_translate[@]}"; do
+    for ((index = 0; index < ${#target_languages_to_translate[@]}; index++)); do
         target_output="${translation_target_outputs[$index]}"
         temporary_output="${temporary_outputs[$index]}"
         if [[ ! -s "$temporary_output" ]]; then
