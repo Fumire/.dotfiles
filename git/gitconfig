@@ -25,7 +25,7 @@
     fsckobjects = true
 [commit]
     gpgsign = true
-	verbose = true
+	verbose = false
 [filter "lfs"]
     smudge = git-lfs smudge -- %f
     process = git-lfs filter-process
