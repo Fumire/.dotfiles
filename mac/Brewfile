@@ -1,10 +1,13 @@
 tap "icanhasjonas/tap"
 tap "palamim/starboard", "https://github.com/palamim/starboard", trusted: { casks: ["starboard"] }
 tap "pear-devs/pear", trusted: { casks: ["pear-desktop"] }
+tap "seunggabi/tap"
 tap "stianlars1/tap", trusted: { casks: ["dotviewer"] }
 
 # C++ Common Libraries
 brew "abseil"
+# All-in-one AI-Powered CLI Chat & Copilot
+brew "aichat"
 # Source code beautifier for C, C++, C#, and Java
 brew "astyle"
 # C/C++/ObjC language server
@@ -25,6 +28,8 @@ brew "dos2unix"
 brew "openjdk"
 # Command-line interface for Cyberduck (a multi-protocol file transfer tool)
 brew "duck"
+# Simple, fast and user-friendly alternative to find
+brew "fd"
 # Play, record, convert, and stream select audio and video codecs
 brew "ffmpeg"
 # Monitor a directory for changes and run a shell command
@@ -39,12 +44,12 @@ brew "gnupg"
 brew "go"
 # Open-source video transcoder available for Linux, Mac, and Windows
 brew "handbrake"
+# File format designed to store large amounts of data
+brew "hdf5"
 # Tools and libraries to manipulate images in select formats
 brew "imagemagick"
 # Command-line interface for SQLite
 brew "sqlite"
-# Interpreted, interactive, object-oriented programming language
-brew "python@3"
 # Keep your Mac's application settings in sync
 brew "mackup"
 # Mac App Store command-line interface
@@ -59,10 +64,14 @@ brew "nfd2nfc"
 brew "ninja"
 # Open-source, cross-platform JavaScript runtime environment
 brew "node"
+# PDF processor written in Go
+brew "pdfcpu"
 # Pinentry for GPG on Mac
 brew "pinentry-mac"
 # PDF rendering library (based on the xpdf-3.0 code base)
 brew "poppler"
+# Interpreted, interactive, object-oriented programming language
+brew "python@3.10"
 # Software environment for statistical computing
 brew "r"
 # Reattach process (e.g., tmux) to background
@@ -87,6 +96,8 @@ brew "zsh-completions"
 brew "zsh-syntax-highlighting"
 # CLI for managing iCloud Drive files (replacement for brctl download/evict)
 brew "icanhasjonas/tap/icloud-tools", trusted: true
+# KakaoTalk as a CLI and MCP server for AI agents, with allowlisted rooms
+brew "seunggabi/tap/agent-kakao", trusted: true
 
 # Collection of apps and services for photography, design, video, web, and UX
 cask "adobe-creative-cloud", args: { appdir: "/Applications" }
@@ -110,6 +121,7 @@ cask "cloudflare-warp"
 cask "discord"
 # Client for the Dropbox cloud storage service
 cask "dropbox"
+# 0xProto patched with Nerd Fonts developer icons
 cask "font-0xproto-nerd-font"
 # Web browser
 cask "google-chrome", args: { appdir: "/Applications" }
@@ -153,13 +165,13 @@ mas "FileZilla Pro", id: 1298486723
 mas "Goodnotes", id: 1444383602
 mas "Ivory", id: 6444602274
 mas "KakaoTalk", id: 869223134
-mas "Keynote", id: 409183694
 mas "Magnet", id: 441258766
 mas "Microsoft Excel", id: 462058435
 mas "Microsoft PowerPoint", id: 462062816
 mas "Microsoft Word", id: 462054704
 mas "MsgFiler 4", id: 6478043112
 mas "Notability", id: 360593530
+mas "nPlayer", id: 1451273814
 mas "PiPifier", id: 1160374471
 mas "Redacted", id: 984968384
 mas "Reeder", id: 1529448980
