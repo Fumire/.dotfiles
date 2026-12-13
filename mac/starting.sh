@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Purpose:
+#   Configure macOS preferences for Finder, Dock, Safari, Terminal, Calendar,
+#   screenshots, keyboard, trackpad, and date and time formats.
+# Usage:
+#   ./mac/starting.sh
+#   make -C mac start
+# Notes:
+#   Run either command from the repository root as the current user.
+#   The script requests Xcode Command Line Tools if needed and uses sudo
+#   for system settings. Save your work first. The script quits affected
+#   apps, including Safari and Mail, and stops Dock, Finder, and SystemUIServer.
 set -euo pipefail
 
 if ! xcode-select -p > /dev/null 2>&1; then
