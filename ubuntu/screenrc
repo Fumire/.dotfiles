@@ -5,7 +5,7 @@ escape ^za
 term xterm-256color
 
 # Green text, time, and date; windows in blue:
-hardstatus alwayslastline '%{Yk}%=%{Yk}[%{W}%{Y}%H%{Y} Server] %{wk}%?%-Lw%?%{=b kR}(%{W}%n*%f %t%?(%u)%?%{=b kR})%{= kw}%?%+Lw%?%?%{w} %{G}%C%A'
+hardstatus alwayslastline '%{Yk}%=%{Yk}[%{W}%{Y}%H%{Y} Server] %{wk}%?%-Lw%?%{=b kR}(%{W}%n*%f %t%?(%u)%?%{=b kR})%{= kw}%?%+Lw%?%?%{w} %{G}%0c'
 
 # =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= #
 ##    Some general options    ##
