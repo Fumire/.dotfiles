@@ -7,7 +7,23 @@ else
     ZSH_THEME="local"
 fi
 
-# Soure oh-my-zsh *after* THEME
+# Use the macOS login agent and let SSH load keys on first use.
+if [[ $OSTYPE == darwin* && -z ${SSH_CONNECTION:-} ]]; then
+    zstyle :omz:plugins:ssh-agent honor-existing yes
+    zstyle :omz:plugins:ssh-agent lazy yes
+
+    # An existing tmux server can pass a stale socket to new panes.
+    if [[ ! -S ${SSH_AUTH_SOCK:-} ]]; then
+        _login_ssh_sock=$(/bin/launchctl getenv SSH_AUTH_SOCK 2>/dev/null)
+        if [[ -S $_login_ssh_sock ]]; then
+            export SSH_AUTH_SOCK=$_login_ssh_sock
+            unset SSH_AGENT_PID
+        fi
+        unset _login_ssh_sock
+    fi
+fi
+
+# Source oh-my-zsh after setting the theme and agent preferences.
 zstyle ':omz:alpha:lib:git' async-prompt no
 if [[ -d ${ZDOTDIR:-$HOME}/.oh-my-zsh ]]; then
     export ZSH=${ZDOTDIR:-$HOME}/.oh-my-zsh

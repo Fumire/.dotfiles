@@ -1,4 +1,5 @@
 Host *
+    AddKeysToAgent yes
     CheckHostIP yes
     Compression yes
     ControlMaster auto
