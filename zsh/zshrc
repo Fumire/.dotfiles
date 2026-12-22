@@ -122,3 +122,8 @@ uuid () {
 if [[ $(uname) == "Darwin" ]]; then
     eval "$(brew shellenv)"
 fi
+
+# Added by LM Studio CLI (lms)
+export PATH="$PATH:/Users/fumire/.lmstudio/bin"
+# End of LM Studio CLI section
+
