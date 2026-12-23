@@ -74,17 +74,10 @@ Custom key bindings added by this config:
 
 This directory does not include a standalone `init.lua`. The LazyVim starter provides the entry point that loads `lua/config/lazy.lua`, so use the starter layout for new machines.
 
-On Apple Silicon, if you see an architecture mismatch error for `vim.so` or `r.so`, this config now auto-cleans incompatible `x86_64` parsers and reinstalls them on next startup.
+The Vim and R startup check requests a rebuild when a parser targets the wrong Mac architecture or only its query directory remains. It keeps the existing library in place while the replacement builds.
 
-For one-time manual repair:
-
-```sh
-rm -f ~/.local/share/nvim/site/parser/vim.so ~/.local/share/nvim/site/parser/r.so
-nvim --headless +'TSInstall vim r' +qa
-```
-
-
+For manual repair, run `:TSInstall! vim r` in Neovim. Wait for installation to finish, then restart Neovim and run `:checkhealth nvim-treesitter`. The `!` forces a rebuild even when query directories are already present.
 
 ## Last Updated
 
-- 2026-07-30
+- 2026-12-23

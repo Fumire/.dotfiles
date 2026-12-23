@@ -22,36 +22,29 @@ local function parser_is_compatible_with_host(parser_info, host_machine)
 end
 
 local function repair_treesitter_parsers()
-    local parser_dir = vim.fn.stdpath("data") .. "/site/parser"
+    local site = vim.fn.stdpath("data") .. "/site"
     local host_machine = vim.uv.os_uname().machine
     local parsers_to_repair = {}
 
-    for _, parser_name in ipairs({ "vim", "r" }) do
-        local parser_path = parser_dir .. "/" .. parser_name .. ".so"
-        if vim.fn.filereadable(parser_path) == 1 then
-            local info = vim.fn.system({ "file", "-b", parser_path })
+    for _, lang in ipairs({ "vim", "r" }) do
+        local path = site .. "/parser/" .. lang .. ".so"
+        if vim.fn.filereadable(path) == 1 then
+            local info = vim.fn.system({ "file", "-b", path })
             if vim.v.shell_error == 0 and not parser_is_compatible_with_host(info, host_machine) then
-                if vim.fn.delete(parser_path) == 0 then
-                    vim.notify("Removed incompatible tree-sitter parser: " .. parser_path, vim.log.levels.WARN)
-                    table.insert(parsers_to_repair, parser_name)
-                end
+                table.insert(parsers_to_repair, lang)
             end
+        elseif vim.fn.isdirectory(site .. "/queries/" .. lang) == 1 then
+            -- A leftover query directory makes a normal TSInstall skip the missing parser.
+            table.insert(parsers_to_repair, lang)
         end
     end
 
-    if #parsers_to_repair == 0 then
-        return
+    if #parsers_to_repair > 0 then
+        vim.schedule(function()
+            -- Build first. nvim-treesitter replaces the old library after compilation.
+            vim.cmd("TSInstall! " .. table.concat(parsers_to_repair, " "))
+        end)
     end
-
-    vim.schedule(function()
-        vim.notify(
-            "Reinstalling parser(s) for current architecture: " .. table.concat(parsers_to_repair, ", "),
-            vim.log.levels.INFO
-        )
-        for _, parser_name in ipairs(parsers_to_repair) do
-            vim.cmd("silent! TSInstall " .. parser_name)
-        end
-    end)
 end
 
 local pyright_diagnostics = vim.api.nvim_create_augroup("PyrightDiagnostics", { clear = true })
@@ -236,6 +229,7 @@ return {
     -- add more treesitter parsers
     {
         "nvim-treesitter/nvim-treesitter",
+        dependencies = { "mason-org/mason.nvim" }, -- Provide the CLI before TSInstall or TSUpdate runs.
         init = repair_treesitter_parsers,
         opts = {
             ensure_installed = {
