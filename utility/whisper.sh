@@ -38,6 +38,7 @@ Usage:
   utility/whisper.sh [OPTIONS]... [FILE ...]
 
 Generate .srt subtitle files by default; choose srt or vtt with -t or --type.
+Supported inputs: WAV, MP3, M4A, AAC, MP4, AVI, MKV.
 An existing output is reused without retranscription by default; with -s it is
 used for MP4 muxing. Use -f or --force to regenerate and replace the subtitle.
 Generated subtitles include a language comment for nemo_translate.sh; with
@@ -54,6 +55,7 @@ Examples:
   utility/whisper.sh -l en audio.mp3
   utility/whisper.sh -m large audio.mp3
   utility/whisper.sh -t vtt audio.mp3
+  utility/whisper.sh -t srt -l ko mixed.wav
   utility/whisper.sh -c 35 audio.mp3
   utility/whisper.sh --force video.mp4
   utility/whisper.sh -s video.mp4
@@ -1013,6 +1015,17 @@ process_media_file() {
             ln -s "$source_file" "$mp3_file"
             run_whisper "$mp3_file" "$subtitle_file"
             rm -fv -- "$mp3_file"
+            ;;
+        *.[wW][aA][vV])
+            local wav_file="${work_dir}/input.wav"
+            run_ffmpeg_with_progress "$source_file" "Converting" -y -i "$source_file" \
+                -map 0:a:0 -ac 1 -ar 16000 -c:a pcm_s16le "$wav_file"
+            run_whisper "$wav_file" "$subtitle_file"
+            rm -f -- "$wav_file"
+            ;;
+        *)
+            printf 'Error: unsupported input format: %s\n' "$source_file" >&2
+            return 1
             ;;
     esac
 }

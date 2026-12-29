@@ -29,7 +29,7 @@ These scripts are intentionally environment-specific. Review each script before 
 | `reporting.sh` | Collects `sysstat` data from remote hosts, renders reports, and emails generated images. |
 | `update_key.sh` | Exports legacy trusted keys from `/etc/apt/trusted.gpg` into `/etc/apt/keyrings` for `signed-by`-style source entries. |
 | `whisper.py` | Displays FFmpeg and whisper-cli media-time progress with `tqdm` while suppressing transcript text and routine logs. |
-| `whisper.sh` | Generates `.srt` subtitles by default, or `.vtt` when selected, from `mp4`, `avi`, `mkv`, `m4a`, `aac`, or `mp3` files using `ffmpeg` and `whisper-cli`. |
+| `whisper.sh` | Generates `.srt` subtitles by default, or `.vtt` when selected, from `mp4`, `avi`, `mkv`, `m4a`, `aac`, `wav`, or `mp3` files using `ffmpeg` and `whisper-cli`. |
 | `yt-dlp.conf` | MP4-oriented `yt-dlp` defaults that prefer non-Premium video, use bounded retry backoff, and embed thumbnails, metadata, chapters, and manual subtitles except live chat. |
 
 ## Usage
@@ -61,6 +61,7 @@ utility/whisper.sh -s video.mp4
 utility/whisper.sh --force video.mp4
 utility/whisper.sh -m large -l en audio.mp3
 utility/whisper.sh -t vtt audio.mp3
+utility/whisper.sh -t srt -l ko mixed.wav
 utility/whisper.sh -c 35 audio.mp3
 utility/whisper.sh --model-path /path/to/model.bin audio.mp3
 utility/whisper.sh --no-vad audio.mp3
@@ -137,7 +138,7 @@ ffmpeg -i input.mp4 -i input.srt -map 0 -map 1 \
 
 (`output.mp4` is the temporary muxed file that is renamed back to the input path.)
 
-For MP4, AVI, MKV, M4A, and AAC inputs, `whisper.sh` extracts the audio to a temporary MP3 with `ffmpeg` before running `whisper-cli`. MP3 inputs are linked into the temporary work directory so Whisper's generated subtitle also stays there until it is moved beside the input.
+For WAV inputs (including `.WAV`), `whisper.sh` converts the first audio stream to a temporary 16 kHz mono PCM WAV and leaves the original file unchanged. For MP4, AVI, MKV, M4A, and AAC inputs, `whisper.sh` extracts the audio to a temporary MP3 with `ffmpeg` before running `whisper-cli`. MP3 inputs are linked into the temporary work directory so Whisper's generated subtitle also stays there until it is moved beside the input.
 
 ### R Environment Backup
 
